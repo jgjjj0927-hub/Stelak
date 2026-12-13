@@ -19,6 +19,7 @@ rusqlite = { version = "0.31", features = ["bundled"] }
 anyhow = "1"
 regex = "1"
 hex = "0.4"
+rand = "0.8"
 winreg = "0.52"
 md5 = "0.7"
 aes = "0.8"
