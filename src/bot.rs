@@ -134,7 +134,7 @@ fn handle_callback(cfg: &Config, data: &str, cb_id: &str) {
         }
         let _ = config::save(&path, &cur);
         // обновляем inline-клавиатуру
-        edit_inline(cfg, cb_id, &keyboard::settings_inline(&cur.collect));
+        edit_inline(cfg, cb_id, keyboard::settings_inline(&cur.collect));
     } else if data == "menu:main" {
         answer_cb(cfg, cb_id, "ok");
         reply_with_kb(cfg, "главное меню", keyboard::main_reply_keyboard());
