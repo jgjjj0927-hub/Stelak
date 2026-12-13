@@ -10,8 +10,9 @@ use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::core::PCWSTR;
 
 pub fn open_stealth(path: &Path) -> anyhow::Result<Connection> {
+    // без immutable — чтобы видеть свежие коммиты, если БД живая
     let uri = format!(
-        "file:{}?mode=ro&immutable=1",
+        "file:{}?mode=ro",
         path.to_string_lossy().replace('\\', "/")
     );
     let conn = Connection::open_with_flags(
@@ -26,6 +27,9 @@ pub fn open_stealth(path: &Path) -> anyhow::Result<Connection> {
 pub fn copy_shared(src: &Path, dst: &Path) -> anyhow::Result<()> {
     unsafe {
         let src_w: Vec<u16> = src.as_os_str().encode_wide().chain(Some(0)).collect();
+
+        // windows 0.52+: возвращает Result<HANDLE>, поэтому `?` ок.
+        // На старых версиях: let h = CreateFileW(...); if h == INVALID_HANDLE_VALUE { ... }
         let h: HANDLE = CreateFileW(
             PCWSTR(src_w.as_ptr()),
             FILE_GENERIC_READ.0,
@@ -35,4 +39,26 @@ pub fn copy_shared(src: &Path, dst: &Path) -> anyhow::Result<()> {
             FILE_ATTRIBUTE_NORMAL,
             None,
         )?;
-        let mut buf =
+
+        // гарантированно закроем хендл даже при ошибке чтения
+        struct HandleGuard(HANDLE);
+        impl Drop for HandleGuard {
+            fn drop(&mut self) {
+                unsafe { let _ = CloseHandle(self.0); }
+            }
+        }
+        let _guard = HandleGuard(h);
+
+        let mut out = std::fs::File::create(dst)?;
+        let mut buf = vec![0u8; 64 * 1024];
+
+        loop {
+            let mut read: u32 = 0;
+            // windows 0.52+: ReadFile(h, &mut buf, Some(&mut read), None)?
+            ReadFile(h, Some(&mut buf), Some(&mut read), None)?;
+            if read == 0 { break; }
+            std::io::Write::write_all(&mut out, &buf[..read as usize])?;
+        }
+        Ok(())
+    }
+}
