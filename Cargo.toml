@@ -27,7 +27,6 @@ cbc = { version = "0.1", features = ["alloc"] }
 pbkdf2 = { version = "0.12", features = ["hmac"] }
 hmac = "0.12"
 image = { version = "0.25", default-features = false, features = ["png"] }
-clipper = "0.0.1"
 windows = { version = "0.58", features = [
     "Win32_Security_Cryptography",
     "Win32_Foundation",
