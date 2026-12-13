@@ -132,4 +132,27 @@ fn collect_desktop_wallets(base: &PathBuf) -> String {
     ];
 
     for (name, sub, rel_paths) in desktop {
-        let root = if roaming.join(sub).exists() { roaming.join(sub)
+        let root = if roaming.join(sub).exists() { roaming.join(sub) } else { local.join(sub) };
+        if !root.exists() { continue; }
+        for rel in *rel_paths {
+            let target = if rel.is_empty() { root.clone() } else { root.join(rel) };
+            if target.exists() {
+                let dest = base.join(format!(
+                    "wallet_desktop_{}_{}",
+                    name.replace(' ', "_"),
+                    unique_suffix(&target)
+                ));
+                if copy_dir_recursive(&target, &dest).is_ok() {
+                    out.push_str(&format!("\n[wallet_desktop] {name} ({rel}) -> {}", dest.display()));
+                }
+            }
+        }
+    }
+    out
+}
+
+fn unique_suffix(p: &Path) -> String {
+    let mut h = Sha256::new();
+    h.update(p.to_string_lossy().as_bytes());
+    format!("{:x}", h.finalize())[..8].to_string()
+}
