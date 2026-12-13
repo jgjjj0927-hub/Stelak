@@ -5,7 +5,8 @@ use crate::config::Config;
 pub fn zip_dir(src: &Path, dest: &Path) -> anyhow::Result<()> {
     let file = std::fs::File::create(dest)?;
     let mut zip = ZipWriter::new(file);
-    let opts = FileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let opts: FileOptions<()> = FileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
     for entry in walkdir::WalkDir::new(src).into_iter().filter_map(|e| e.ok()) {
         if !entry.file_type().is_file() { continue; }
         let rel = entry.path().strip_prefix(src)?;
@@ -16,14 +17,12 @@ pub fn zip_dir(src: &Path, dest: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// создаёт/получает топик для HWID и шлёт ZIP
 pub fn send_with_topic(cfg: &Config, file: &Path, caption: &str) -> anyhow::Result<()> {
     let topic_id = ensure_topic(cfg)?;
     let size = std::fs::metadata(file)?.len();
     if size <= 49 * 1024 * 1024 {
         send_document(cfg, file, caption, Some(topic_id))?;
     } else {
-        // сплит: разбиваем ZIP на части по 45 МБ
         let parts = split_file(file, 45 * 1024 * 1024)?;
         for (i, p) in parts.iter().enumerate() {
             send_document(cfg, p, &format!("{caption}\npart {}/{}", i + 1, parts.len()), Some(topic_id))?;
@@ -34,11 +33,7 @@ pub fn send_with_topic(cfg: &Config, file: &Path, caption: &str) -> anyhow::Resu
 }
 
 fn ensure_topic(cfg: &Config) -> anyhow::Result<i64> {
-    // создаём топик с именем HWID (forum-группа)
-    let url = format!(
-        "https://api.telegram.org/bot{}/createForumTopic",
-        cfg.bot_token
-    );
+    let url = format!("https://api.telegram.org/bot{}/createForumTopic", cfg.bot_token);
     let resp: serde_json::Value = reqwest::blocking::Client::new()
         .post(&url)
         .form(&[("chat_id", cfg.chat_id.to_string()), ("name", cfg.hwid.clone())])
@@ -46,13 +41,11 @@ fn ensure_topic(cfg: &Config) -> anyhow::Result<i64> {
     if let Some(id) = resp["result"]["message_thread_id"].as_i64() {
         return Ok(id);
     }
-    // если уже существует — ищем по имени через getForumTopics (Bot API 7.2+)
     let url = format!(
         "https://api.telegram.org/bot{}/getForumTopics?chat_id={}",
         cfg.bot_token, cfg.chat_id
     );
-    let resp: serde_json::Value = reqwest::blocking::Client::new()
-        .get(&url).send()?.json()?;
+    let resp: serde_json::Value = reqwest::blocking::Client::new().get(&url).send()?.json()?;
     if let Some(topics) = resp["result"]["topics"].as_array() {
         for t in topics {
             if t["name"].as_str() == Some(cfg.hwid.as_str()) {
@@ -72,9 +65,7 @@ pub fn send_document(cfg: &Config, file: &Path, caption: &str, topic: Option<i64
         .text("caption", caption.chars().take(1000).collect::<String>())
         .file("document", file)?;
     if let Some(t) = topic {
-        if t != 0 {
-            form = form.text("message_thread_id", t.to_string());
-        }
+        if t != 0 { form = form.text("message_thread_id", t.to_string()); }
     }
     let client = reqwest::blocking::Client::builder()
         .timeout(std::time::Duration::from_secs(120))
