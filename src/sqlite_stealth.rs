@@ -2,9 +2,10 @@ use rusqlite::{Connection, OpenFlags};
 use std::path::Path;
 use std::os::windows::ffi::OsStrExt;
 use windows::Win32::Storage::FileSystem::{
-    CreateFileW, ReadFile, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+    CreateFileW, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
     FILE_GENERIC_READ, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_SHARE_DELETE,
 };
+use windows::Win32::System::IO::ReadFile;
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::core::PCWSTR;
 
@@ -34,16 +35,4 @@ pub fn copy_shared(src: &Path, dst: &Path) -> anyhow::Result<()> {
             FILE_ATTRIBUTE_NORMAL,
             None,
         )?;
-        let mut buf = Vec::new();
-        let mut chunk = [0u8; 65536];
-        loop {
-            let mut read = 0u32;
-            if ReadFile(h, Some(&mut chunk), Some(&mut read), None).is_err() { break; }
-            if read == 0 { break; }
-            buf.extend_from_slice(&chunk[..read as usize]);
-        }
-        let _ = CloseHandle(h);
-        std::fs::write(dst, &buf)?;
-    }
-    Ok(())
-}
+        let mut buf =
