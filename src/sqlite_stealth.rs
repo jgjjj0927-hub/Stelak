@@ -1,9 +1,13 @@
- use std::os::windows::ffi::OsStrExt;
 use rusqlite::{Connection, OpenFlags};
 use std::path::Path;
+use std::os::windows::ffi::OsStrExt;
+use windows::Win32::Storage::FileSystem::{
+    CreateFileW, ReadFile, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+    FILE_GENERIC_READ, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_SHARE_DELETE,
+};
+use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::core::PCWSTR;
 
-/// Открывает SQLite в режиме immutable + readonly без блокировки.
-/// Работает, даже если браузер держит файл.
 pub fn open_stealth(path: &Path) -> anyhow::Result<Connection> {
     let uri = format!(
         "file:{}?mode=ro&immutable=1",
@@ -18,15 +22,10 @@ pub fn open_stealth(path: &Path) -> anyhow::Result<Connection> {
     Ok(conn)
 }
 
-/// если immutable не сработал — копируем через WinAPI с FILE_SHARE_*
 pub fn copy_shared(src: &Path, dst: &Path) -> anyhow::Result<()> {
-    use windows::Win32::Storage::FileSystem::*;
-    use windows::Win32::Foundation::*;
-    use windows::core::PCWSTR;
-
     unsafe {
         let src_w: Vec<u16> = src.as_os_str().encode_wide().chain(Some(0)).collect();
-        let h = CreateFileW(
+        let h: HANDLE = CreateFileW(
             PCWSTR(src_w.as_ptr()),
             FILE_GENERIC_READ.0,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -35,7 +34,6 @@ pub fn copy_shared(src: &Path, dst: &Path) -> anyhow::Result<()> {
             FILE_ATTRIBUTE_NORMAL,
             None,
         )?;
-        // читаем в память и пишем в dst
         let mut buf = Vec::new();
         let mut chunk = [0u8; 65536];
         loop {
