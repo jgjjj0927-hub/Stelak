@@ -1,3 +1,4 @@
+ use std::os::windows::ffi::OsStrExt;
 use rusqlite::{Connection, OpenFlags};
 use std::path::Path;
 
