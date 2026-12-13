@@ -83,7 +83,10 @@ fn volume_serial() -> Option<String> {
     let mut fs_name = [0u16; 32];
     unsafe {
         if GetVolumeInformationW(
-            &root, None, &mut serial, &mut max_len, &mut flags,
+            &root, None,
+            Some(&mut serial),
+            Some(&mut max_len),
+            Some(&mut flags),
             Some(&mut fs_name),
         ).is_err() { return None; }
     }
